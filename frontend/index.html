@@ -1,0 +1,289 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>🌿 Plant Advisory System — Dashboard</title>
+  <meta name="description" content="AI-powered plant disease detection and weather-based advisory dashboard" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet"/>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+  <link rel="stylesheet" href="/static/style.css" />
+  <style>
+    /* Force chatbot visibility */
+    .chatbot-widget {
+        position: fixed !important;
+        bottom: 24px !important;
+        right: 24px !important;
+        z-index: 99999 !important;
+        display: flex !important;
+    }
+    .chatbot-toggle-btn {
+        display: flex !important;
+        visibility: visible !important;
+        opacity: 1 !important;
+    }
+  </style>
+</head>
+<body>
+
+<!-- ====== Navigation ====== -->
+<nav class="navbar">
+  <div class="nav-brand">
+    <span class="nav-icon">🌿</span>
+    <span class="nav-title">HERB-CARE <span class="nav-badge">AI</span></span>
+  </div>
+  <div class="nav-links">
+    <a href="/" class="nav-link active">Dashboard</a>
+    <a href="/analytics" class="nav-link">Analytics</a>
+    <a href="/docs" class="nav-link" target="_blank">API Docs</a>
+  </div>
+</nav>
+
+<!-- ====== Hero Header ====== -->
+<header class="hero">
+  <div class="hero-content">
+    <h1 class="hero-title">Weather-Based Plant Advisory System</h1>
+    <p class="hero-subtitle">AI-Powered Disease Detection · Real-Time Forecast · Smart Care Recommendations</p>
+  </div>
+  <div class="hero-stats">
+    <div class="stat-pill" id="stat-model">🤖 MobileNetV2 CNN</div>
+    <div class="stat-pill" id="stat-classes">🌿 38 Disease Classes</div>
+    <div class="stat-pill" id="stat-weather">🌤 7-Day Forecast</div>
+  </div>
+</header>
+
+<!-- ====== Main Grid ====== -->
+<main class="main-grid">
+
+  <!-- ====== Section 1: Image Upload ====== -->
+  <section class="card upload-card" id="upload-section">
+    <div class="card-header">
+      <span class="card-icon">📷</span>
+      <h2>Plant Disease Scanner</h2>
+    </div>
+    <div id="drop-zone" class="drop-zone">
+      <div class="drop-zone-inner">
+        <div class="drop-icon">🌱</div>
+        <p class="drop-text"><strong>Drag & drop</strong> a plant leaf image</p>
+        <p class="drop-subtext">or click to browse</p>
+        <input type="file" id="image-input" accept="image/*" hidden />
+        <button class="btn btn-primary" onclick="document.getElementById('image-input').click()">
+          Browse Image
+        </button>
+      </div>
+    </div>
+    <div id="image-preview-container" class="hidden">
+      <img id="image-preview" class="image-preview" alt="Selected plant" />
+      <div class="preview-actions">
+        <button class="btn btn-outline" onclick="clearImage()">Clear</button>
+        <button class="btn btn-primary" id="classify-btn" onclick="classifyImage()">
+          <span class="btn-icon">🔍</span> Analyze Disease
+        </button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ====== Section 2: Disease Result ====== -->
+  <section class="card result-card" id="result-section">
+    <div class="card-header">
+      <span class="card-icon">🔬</span>
+      <h2>Classification Result</h2>
+    </div>
+    <div id="result-placeholder" class="placeholder-msg">
+      <span class="placeholder-icon">🌿</span>
+      <p>Upload a plant image to see disease classification results</p>
+    </div>
+    <div id="result-content" class="hidden">
+      <div class="result-main">
+        <div class="result-plant-name" id="res-plant"></div>
+        <div class="health-badge" id="res-health-badge"></div>
+      </div>
+      <div class="result-disease" id="res-disease"></div>
+      <div class="confidence-bar-container">
+        <div class="confidence-label">
+          <span>Confidence</span>
+          <span id="res-confidence-pct" class="confidence-pct"></span>
+        </div>
+        <div class="confidence-bar">
+          <div class="confidence-fill" id="res-confidence-fill"></div>
+        </div>
+      </div>
+      <div class="top3-section">
+        <div class="top3-title">Top Predictions</div>
+        <div id="res-top3" class="top3-list"></div>
+      </div>
+      <!-- Grad-CAM heatmap -->
+      <div class="gradcam-section" id="gradcam-section">
+        <div class="gradcam-label">🧠 Grad-CAM Explanation</div>
+        <img id="gradcam-image" class="gradcam-img" alt="Grad-CAM heatmap" />
+        <p class="gradcam-caption">Highlighted regions show where the AI focused to make its prediction</p>
+      </div>
+      <!-- Disease hints -->
+      <div class="hints-section" id="hints-section">
+        <div class="hints-title">💡 Quick Disease Tips</div>
+        <ul id="hints-list" class="hints-list"></ul>
+      </div>
+    </div>
+  </section>
+
+  <!-- ====== Section 3: Weather + City Input ====== -->
+  <section class="card weather-card wide-card" id="weather-section">
+    <div class="card-header">
+      <span class="card-icon">🌤</span>
+      <h2>7-Day Weather Forecast</h2>
+      <div class="city-input-group">
+        <input type="text" id="city-input" class="city-input" placeholder="Enter city (e.g. Indore)" value="Indore" />
+        <button class="btn btn-primary" onclick="fetchWeather()">
+          <span class="btn-icon">🔍</span> Fetch Forecast
+        </button>
+      </div>
+    </div>
+
+    <!-- Weather overview pills -->
+    <div id="weather-overview" class="weather-overview hidden">
+      <div class="weather-pill"><span class="wpill-icon">🌡️</span><span id="w-temp" class="wpill-val"></span><span class="wpill-label">Avg Temp</span></div>
+      <div class="weather-pill"><span class="wpill-icon">💧</span><span id="w-humidity" class="wpill-val"></span><span class="wpill-label">Humidity</span></div>
+      <div class="weather-pill"><span class="wpill-icon">🌧️</span><span id="w-rain" class="wpill-val"></span><span class="wpill-label">Total Rain</span></div>
+      <div class="weather-pill"><span class="wpill-icon">💨</span><span id="w-wind" class="wpill-val"></span><span class="wpill-label">Wind Speed</span></div>
+    </div>
+
+    <!-- Chart.js forecast chart -->
+    <div class="chart-container">
+      <canvas id="forecast-chart"></canvas>
+    </div>
+
+    <!-- Daily forecast cards -->
+    <div id="forecast-days" class="forecast-days"></div>
+  </section>
+
+  <!-- ====== Section 4: Stress Risk ====== -->
+  <section class="card stress-card" id="stress-section">
+    <div class="card-header">
+      <span class="card-icon">⚡</span>
+      <h2>Plant Stress Risk</h2>
+    </div>
+    <div id="stress-placeholder" class="placeholder-msg">
+      <span class="placeholder-icon">⚡</span>
+      <p>Fetch weather data to see stress prediction</p>
+    </div>
+    <div id="stress-content" class="hidden">
+      <!-- Gauge / Risk meter -->
+      <div class="risk-gauge-container">
+        <div class="risk-score-display">
+          <span class="risk-score-number" id="risk-score">0</span>
+          <span class="risk-score-unit">/100</span>
+        </div>
+        <div class="risk-gauge">
+          <div class="risk-bar-track">
+            <div class="risk-bar-fill" id="risk-bar-fill"></div>
+          </div>
+          <div class="risk-labels">
+            <span>0</span><span>Low</span><span>Medium</span><span>High</span><span>100</span>
+          </div>
+        </div>
+        <div class="stress-level-badge" id="stress-level-badge"></div>
+      </div>
+
+      <!-- Probabilities -->
+      <div class="stress-proba" id="stress-proba">
+        <div class="proba-row"><span class="proba-label low">Low</span><div class="proba-bar"><div class="proba-fill low" id="proba-low"></div></div><span class="proba-pct" id="proba-low-pct"></span></div>
+        <div class="proba-row"><span class="proba-label med">Medium</span><div class="proba-bar"><div class="proba-fill med" id="proba-med"></div></div><span class="proba-pct" id="proba-med-pct"></span></div>
+        <div class="proba-row"><span class="proba-label high">High</span><div class="proba-bar"><div class="proba-fill high" id="proba-high"></div></div><span class="proba-pct" id="proba-high-pct"></span></div>
+      </div>
+
+      <!-- Explanation -->
+      <div class="stress-explanation-box">
+        <div class="exp-label">🤖 AI Explanation (XAI)</div>
+        <p id="stress-explanation" class="stress-explanation"></p>
+      </div>
+
+      <!-- Alert badge -->
+      <div id="alert-banner" class="alert-banner hidden">
+        🚨 HIGH RISK ALERT — Immediate action required!
+      </div>
+    </div>
+  </section>
+
+  <!-- ====== Section 5: Advisory ====== -->
+  <section class="card advisory-card wide-card" id="advisory-section">
+    <div class="card-header">
+      <span class="card-icon">📋</span>
+      <h2>Smart Advisory Recommendations</h2>
+    </div>
+    <div id="advisory-placeholder" class="placeholder-msg">
+      <span class="placeholder-icon">📋</span>
+      <p>Run analysis to generate personalized plant care recommendations</p>
+    </div>
+    <div id="advisory-content" class="hidden">
+      <div class="advisory-summary-box" id="advisory-summary-box">
+        <p id="advisory-summary"></p>
+      </div>
+      <div class="advisory-grid" id="advisory-grid">
+        <!-- Dynamically populated -->
+      </div>
+    </div>
+  </section>
+
+  <!-- ====== Section 6: Plant Suitability ====== -->
+  <section class="card suitability-card wide-card" id="suitability-section">
+    <div class="card-header">
+      <span class="card-icon">🌱</span>
+      <h2>Best Plants for Current Forecast</h2>
+    </div>
+    <div id="suitability-placeholder" class="placeholder-msg">
+      <span class="placeholder-icon">🌱</span>
+      <p>Fetch weather data to get plant recommendations</p>
+    </div>
+    <div id="suitability-content" class="hidden">
+      <div class="suitability-grid" id="suitability-grid"></div>
+    </div>
+  </section>
+
+</main>
+
+<!-- ====== Floating AI Doctor Chatbot ====== -->
+<div id="chatbot-widget" class="chatbot-widget">
+  <button id="chatbot-toggle" class="chatbot-toggle-btn" onclick="toggleChatbot()">
+    <span class="chatbot-icon">💬</span>
+  </button>
+  <div id="chatbot-window" class="chatbot-window hidden">
+    <div class="chatbot-header">
+      <span class="chatbot-header-icon">🌿</span>
+      <div class="chatbot-header-title">
+        <h3>AI Plant Doctor</h3>
+        <p>Online | Ask me anything</p>
+      </div>
+      <button class="chatbot-close" onclick="toggleChatbot()">✖</button>
+    </div>
+    <div id="chatbot-messages" class="chatbot-messages">
+      <div class="chat-msg msg-ai">
+        <div class="msg-bubble">Hello! I am your AI Plant Doctor. Ask me about plant care, diseases, or fertilizers.</div>
+      </div>
+    </div>
+    <div class="chatbot-input-area">
+      <input type="text" id="chat-input" placeholder="Ask about plant diseases..." onkeydown="handleChatKey(event)" />
+      <button class="btn-send" onclick="sendChatMessage()">➤</button>
+    </div>
+  </div>
+</div>
+
+<!-- ====== Loading Overlay ====== -->
+<div id="loading-overlay" class="loading-overlay hidden">
+  <div class="loading-spinner">
+    <div class="spinner"></div>
+    <p id="loading-msg" class="loading-msg">Analyzing...</p>
+  </div>
+</div>
+
+<!-- ====== Toast Notifications ====== -->
+<div id="toast-container" class="toast-container"></div>
+
+<footer class="footer">
+  <p>🌿 Plant Advisory System · Powered by MobileNetV2 CNN + Random Forest · OpenWeatherMap Integration</p>
+</footer>
+
+<script src="/static/chatbot.js"></script>
+<script src="/static/app.js"></script>
+</body>
+</html>

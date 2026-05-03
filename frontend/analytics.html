@@ -1,0 +1,317 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>📊 Analytics — Plant Advisory System</title>
+    <meta name="description" content="Historical analytics and alert log for the Plant Advisory System" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap"
+        rel="stylesheet" />
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+    <link rel="stylesheet" href="/static/style.css" />
+    <style>
+        /* Force chatbot visibility */
+        .chatbot-widget {
+            position: fixed !important;
+            bottom: 24px !important;
+            right: 24px !important;
+            z-index: 99999 !important;
+            display: flex !important;
+        }
+        .chatbot-toggle-btn {
+            display: flex !important;
+            visibility: visible !important;
+            opacity: 1 !important;
+        }
+    </style>
+</head>
+
+<body>
+
+    <nav class="navbar">
+        <div class="nav-brand">
+            <span class="nav-icon">🌿</span>
+            <span class="nav-title">PlantAdvisor <span class="nav-badge">AI</span></span>
+        </div>
+        <div class="nav-links">
+            <a href="/" class="nav-link">Dashboard</a>
+            <a href="/analytics" class="nav-link active">Analytics</a>
+            <a href="/docs" class="nav-link" target="_blank">API Docs</a>
+        </div>
+    </nav>
+
+    <header class="hero">
+        <div class="hero-content">
+            <h1 class="hero-title">Historical Analytics</h1>
+            <p class="hero-subtitle">Prediction History · Weather Trends · Alert Monitoring</p>
+        </div>
+    </header>
+
+    <main class="main-grid">
+
+        <!-- KPI Cards -->
+        <section class="card" style="grid-column:1/-1">
+            <div class="card-header"><span class="card-icon">📊</span>
+                <h2>Prediction Overview</h2>
+            </div>
+            <div id="kpi-grid" style="display:grid;grid-template-columns:repeat(4,1fr);gap:1rem;margin-bottom:1.5rem">
+                <div class="weather-pill"><span class="wpill-icon">🔬</span><span id="kpi-total"
+                        class="wpill-val">--</span><span class="wpill-label">Total Predictions</span></div>
+                <div class="weather-pill"><span class="wpill-icon">✅</span><span id="kpi-healthy"
+                        class="wpill-val">--</span><span class="wpill-label">Healthy</span></div>
+                <div class="weather-pill"><span class="wpill-icon">🦠</span><span id="kpi-unhealthy"
+                        class="wpill-val">--</span><span class="wpill-label">Diseased</span></div>
+                <div class="weather-pill"><span class="wpill-icon">📈</span><span id="kpi-health-rate"
+                        class="wpill-val">--</span><span class="wpill-label">Health Rate</span></div>
+            </div>
+
+            <!-- Health Donut Chart -->
+            <div style="display:grid;grid-template-columns:250px 1fr;gap:2rem;align-items:start">
+                <div class="chart-container" style="height:230px">
+                    <canvas id="health-donut-chart"></canvas>
+                </div>
+                <!-- Recent Predictions Table -->
+                <div>
+                    <div
+                        style="font-size:0.78rem;font-weight:600;color:#4a5568;text-transform:uppercase;letter-spacing:0.08em;margin-bottom:0.75rem">
+                        Recent Predictions</div>
+                    <div id="predictions-table" style="overflow-x:auto">
+                        <table style="width:100%;font-size:0.8rem;border-collapse:collapse">
+                            <thead>
+                                <tr style="border-bottom:1px solid rgba(255,255,255,0.06)">
+                                    <th style="text-align:left;padding:6px 10px;color:#4a5568;font-weight:600">Plant
+                                    </th>
+                                    <th style="text-align:left;padding:6px 10px;color:#4a5568;font-weight:600">Disease
+                                    </th>
+                                    <th style="text-align:left;padding:6px 10px;color:#4a5568;font-weight:600">
+                                        Confidence</th>
+                                    <th style="text-align:left;padding:6px 10px;color:#4a5568;font-weight:600">Status
+                                    </th>
+                                    <th style="text-align:left;padding:6px 10px;color:#4a5568;font-weight:600">Date</th>
+                                </tr>
+                            </thead>
+                            <tbody id="predictions-tbody"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Stress Distribution -->
+        <section class="card">
+            <div class="card-header"><span class="card-icon">⚡</span>
+                <h2>Stress Level Distribution</h2>
+            </div>
+            <div class="chart-container" style="height:220px">
+                <canvas id="stress-dist-chart"></canvas>
+            </div>
+        </section>
+
+        <!-- Alert Log -->
+        <section class="card">
+            <div class="card-header"><span class="card-icon">🚨</span>
+                <h2>Recent Alerts Log</h2>
+            </div>
+            <div id="alerts-container">
+                <div class="placeholder-msg"><span class="placeholder-icon">🔔</span>
+                    <p>No alerts recorded yet</p>
+                </div>
+            </div>
+        </section>
+
+        <!-- Weather History Chart -->
+        <section class="card wide-card">
+            <div class="card-header"><span class="card-icon">📡</span>
+                <h2>Weather Records History</h2>
+            </div>
+            <div class="chart-container" style="height:240px">
+                <canvas id="weather-history-chart"></canvas>
+            </div>
+        </section>
+
+    </main>
+
+    <footer class="footer">
+        <p>🌿 Plant Advisory System Analytics · Data refreshes on page load</p>
+    </footer>
+
+    <script>
+        const API = '';
+
+        async function loadAll() {
+            await Promise.all([loadPredictions(), loadStressDist(), loadAlerts(), loadWeatherHistory()]);
+        }
+
+        async function loadPredictions() {
+            try {
+                const res = await fetch(`${API}/api/analytics/predictions/summary`);
+                const json = await res.json();
+                const d = json.data;
+                document.getElementById('kpi-total').textContent = d.total_predictions;
+                document.getElementById('kpi-healthy').textContent = d.healthy_count;
+                document.getElementById('kpi-unhealthy').textContent = d.unhealthy_count;
+                document.getElementById('kpi-health-rate').textContent = `${d.health_rate_pct}%`;
+                renderHealthDonut(d.healthy_count, d.unhealthy_count);
+                renderPredictionsTable(d.recent_predictions);
+            } catch (e) { console.warn('Predictions error:', e); }
+        }
+
+        function renderHealthDonut(healthy, unhealthy) {
+            const ctx = document.getElementById('health-donut-chart').getContext('2d');
+            new Chart(ctx, {
+                type: 'doughnut',
+                data: {
+                    labels: ['Healthy', 'Diseased'],
+                    datasets: [{
+                        data: [healthy || 0, unhealthy || 0],
+                        backgroundColor: ['rgba(0,230,118,0.8)', 'rgba(244,67,54,0.8)'],
+                        borderColor: ['#00e676', '#f44336'],
+                        borderWidth: 2,
+                    }]
+                },
+                options: {
+                    responsive: true, maintainAspectRatio: false,
+                    cutout: '70%',
+                    plugins: {
+                        legend: { labels: { color: '#8892a4', font: { family: 'Inter', size: 11 } } },
+                        tooltip: { backgroundColor: 'rgba(14,21,48,0.97)', borderColor: 'rgba(255,255,255,0.08)', borderWidth: 1, titleColor: '#e8eaf0', bodyColor: '#8892a4' }
+                    }
+                }
+            });
+        }
+
+        function renderPredictionsTable(rows) {
+            const tbody = document.getElementById('predictions-tbody');
+            if (!rows?.length) { tbody.innerHTML = `<tr><td colspan="5" style="text-align:center;color:#4a5568;padding:16px">No predictions yet</td></tr>`; return; }
+            tbody.innerHTML = rows.map(r => `
+    <tr style="border-bottom:1px solid rgba(255,255,255,0.04)">
+      <td style="padding:8px 10px;color:#e8eaf0">${r.plant_type || '--'}</td>
+      <td style="padding:8px 10px;color:#8892a4">${r.disease_name || '--'}</td>
+      <td style="padding:8px 10px;color:#ff9800">${r.confidence || '--'}%</td>
+      <td style="padding:8px 10px">
+        <span style="padding:2px 8px;border-radius:100px;font-size:0.72rem;font-weight:700;
+          background:${r.is_healthy ? 'rgba(0,230,118,0.12)' : 'rgba(244,67,54,0.12)'};
+          color:${r.is_healthy ? '#00e676' : '#f44336'}">
+          ${r.is_healthy ? '✅ Healthy' : '⚠️ Diseased'}
+        </span>
+      </td>
+      <td style="padding:8px 10px;color:#4a5568;font-size:0.72rem">${r.created_at ? new Date(r.created_at).toLocaleDateString() : '--'}</td>
+    </tr>
+  `).join('');
+        }
+
+        async function loadStressDist() {
+            try {
+                const res = await fetch(`${API}/api/analytics/stress/distribution`);
+                const json = await res.json();
+                const dist = json.data || {};
+                const ctx = document.getElementById('stress-dist-chart').getContext('2d');
+                new Chart(ctx, {
+                    type: 'bar',
+                    data: {
+                        labels: Object.keys(dist),
+                        datasets: [{
+                            label: 'Weather Records',
+                            data: Object.values(dist),
+                            backgroundColor: ['rgba(0,230,118,0.7)', 'rgba(255,152,0,0.7)', 'rgba(244,67,54,0.7)', 'rgba(33,150,243,0.7)'],
+                            borderRadius: 6,
+                            borderWidth: 0,
+                        }]
+                    },
+                    options: {
+                        responsive: true, maintainAspectRatio: false,
+                        plugins: { legend: { display: false }, tooltip: { backgroundColor: 'rgba(14,21,48,0.97)', borderColor: 'rgba(255,255,255,0.08)', borderWidth: 1, titleColor: '#e8eaf0', bodyColor: '#8892a4' } },
+                        scales: {
+                            x: { ticks: { color: '#8892a4', font: { size: 11 } }, grid: { color: 'rgba(255,255,255,0.04)' } },
+                            y: { ticks: { color: '#8892a4', font: { size: 11 } }, grid: { color: 'rgba(255,255,255,0.04)' }, beginAtZero: true }
+                        }
+                    }
+                });
+            } catch (e) { console.warn('Stress dist error:', e); }
+        }
+
+        async function loadAlerts() {
+            try {
+                const res = await fetch(`${API}/api/analytics/alerts/history?limit=10`);
+                const json = await res.json();
+                const container = document.getElementById('alerts-container');
+                if (!json.data?.length) return;
+                container.innerHTML = json.data.map(a => `
+      <div style="background:rgba(244,67,54,0.07);border:1px solid rgba(244,67,54,0.25);border-radius:10px;padding:12px 16px;margin-bottom:8px">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px">
+          <strong style="color:#f44336;font-size:0.875rem">🚨 ${a.city} — Risk: ${a.risk_score}/100</strong>
+          <span style="font-size:0.72rem;color:#4a5568">${a.triggered_at ? new Date(a.triggered_at).toLocaleString() : ''}</span>
+        </div>
+        <p style="font-size:0.8rem;color:#8892a4">${a.alert_message}</p>
+      </div>
+    `).join('');
+            } catch (e) { console.warn('Alerts error:', e); }
+        }
+
+        async function loadWeatherHistory() {
+            try {
+                const res = await fetch(`${API}/api/weather/history?limit=20`);
+                const json = await res.json();
+                const records = json.data || [];
+                if (!records.length) return;
+                const ctx = document.getElementById('weather-history-chart').getContext('2d');
+                const labels = records.map(r => r.fetched_at ? new Date(r.fetched_at).toLocaleDateString() : r.id);
+                const temps = records.map(r => r.current?.temperature);
+                const humidities = records.map(r => r.current?.humidity);
+                const risks = records.map(r => r.risk_score);
+                new Chart(ctx, {
+                    data: {
+                        labels,
+                        datasets: [
+                            { type: 'line', label: 'Temperature (°C)', data: temps, borderColor: '#ff9800', backgroundColor: 'rgba(255,152,0,0.08)', fill: true, tension: 0.4, pointRadius: 3, yAxisID: 'y' },
+                            { type: 'line', label: 'Humidity (%)', data: humidities, borderColor: '#00bcd4', borderDash: [5, 3], backgroundColor: 'transparent', tension: 0.4, pointRadius: 3, yAxisID: 'y' },
+                            { type: 'bar', label: 'Risk Score', data: risks, backgroundColor: 'rgba(244,67,54,0.25)', borderColor: '#f44336', borderWidth: 1, borderRadius: 3, yAxisID: 'y2' },
+                        ]
+                    },
+                    options: {
+                        responsive: true, maintainAspectRatio: false,
+                        plugins: { legend: { labels: { color: '#8892a4', font: { family: 'Inter', size: 11 }, boxWidth: 14 } }, tooltip: { backgroundColor: 'rgba(14,21,48,0.97)', borderColor: 'rgba(255,255,255,0.08)', borderWidth: 1, titleColor: '#e8eaf0', bodyColor: '#8892a4', padding: 10 } },
+                        scales: {
+                            x: { ticks: { color: '#8892a4', font: { size: 10 }, maxRotation: 45 }, grid: { color: 'rgba(255,255,255,0.04)' } },
+                            y: { ticks: { color: '#8892a4', font: { size: 10 } }, grid: { color: 'rgba(255,255,255,0.04)' }, position: 'left' },
+                            y2: { ticks: { color: '#8892a4', font: { size: 10 } }, grid: { display: false }, position: 'right', min: 0, max: 100 }
+                        }
+                    }
+                });
+            } catch (e) { console.warn('Weather history error:', e); }
+        }
+
+        document.addEventListener('DOMContentLoaded', loadAll);
+    </script>
+    <!-- ====== Floating AI Doctor Chatbot ====== -->
+    <div id="chatbot-widget" class="chatbot-widget">
+        <button id="chatbot-toggle" class="chatbot-toggle-btn" onclick="toggleChatbot()">
+            <span class="chatbot-icon">💬</span>
+        </button>
+        <div id="chatbot-window" class="chatbot-window hidden">
+            <div class="chatbot-header">
+                <span class="chatbot-header-icon">🌿</span>
+                <div class="chatbot-header-title">
+                    <h3>AI Plant Doctor</h3>
+                    <p>Online | Ask me anything</p>
+                </div>
+                <button class="chatbot-close" onclick="toggleChatbot()">✖</button>
+            </div>
+            <div id="chatbot-messages" class="chatbot-messages">
+                <div class="chat-msg msg-ai">
+                    <div class="msg-bubble">Hello! I am your AI Plant Doctor. Ask me about plant care, diseases, or fertilizers.</div>
+                </div>
+            </div>
+            <div class="chatbot-input-area">
+                <input type="text" id="chat-input" placeholder="Ask about plant diseases..." onkeydown="handleChatKey(event)" />
+                <button class="btn-send" onclick="sendChatMessage()">➤</button>
+            </div>
+        </div>
+    </div>
+
+    <script src="/static/chatbot.js"></script>
+</body>
+
+</html>
